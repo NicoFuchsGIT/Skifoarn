@@ -17,12 +17,12 @@ angulation_deg,mean,14.524,6.952,17.71
 angulation_deg,std,4.043,3.511,5.148
 knee_range_deg,mean,14.431,15.127,28.91
 knee_range_deg,std,4.763,4.0,6.97
+knee_mean_deg,mean,33.49,33.558,37.685
+knee_mean_deg,std,5.012,4.128,8.011
 sternum_lat_acc_g,mean,0.477,0.514,0.692
 sternum_lat_acc_g,std,0.095,0.078,0.241
 vert_damping,mean,0.769,1.083,1.213
 vert_damping,std,0.206,0.27,0.323
-shank_fwd_delta_deg,mean,-8.176,-16.96,-4.648
-shank_fwd_delta_deg,std,3.444,8.332,5.025
 run_time_s,mean,12.528,11.506,8.725
 run_time_s,std,0.447,0.286,0.417
 turn_dur_mean_s,mean,2.19,2.183,1.581

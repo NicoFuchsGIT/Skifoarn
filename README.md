@@ -6,7 +6,8 @@ Sensoren: Sternum, rechter Oberschenkel (Mitte Femur), rechter Unterschenkel (Ob
 
 ```bash
 pip install -r requirements.txt
-python main.py          # -> results/*.csv, results/figures/*.png
+python main.py                  # -> results/*.csv, results/figures/*.png
+python poster/build_poster.py   # -> poster/Poster_Idealer_Skifahrer_STPAA.docx (FH-Vorlage, A3 -> Druck A1)
 ```
 
 ## Datenprüfung (vor der Auswertung)
@@ -24,8 +25,10 @@ python main.py          # -> results/*.csv, results/figures/*.png
 
 1. **Orientierung**: Euler-Winkel der DOT-Sensorfusion → Quaternion/Rotationsmatrix (`xyz` extrinsisch).
    Verifiziert am Schwerkraftvektor: im Stillstand R·acc ≈ (0, 0, 9,81), Median-Abweichung 0,5–2,5°.
-2. **Kalibrierung**: Stillstand vor Schwung 1. Sensor-X = Segmentlängsachse. Skirichtung = Vorneigung des
-   Unterschenkels im Stand (rotiert danach mit dem Schuh mit).
+2. **Segmentwinkel** direkt aus der schwerkraftreferenzierten Sensorfusion (Sensor-X = Segmentlängsachse) –
+   unabhängig von der Haltung im Stand (Anfänger*in stützt sich am Start auf die Stöcke, Rumpf ~40° geneigt).
+   Der Stillstand vor Schwung 1 liefert nur die Skirichtung (Vorneigung des Unterschenkels). Kniewinkel =
+   absoluter Winkel zwischen Ober- und Unterschenkelachse.
 3. **Schwünge**: Nulldurchgänge der Gierrate des Skischuhs um die Lotrechte (1 Hz Tiefpass).
    Schwung 6 geht meist ohne Kantenwechsel in den Bremsschwung über → Trennung an der Gierraten-Senke.
 4. **Kennwerte** (pro Schwung, pro Lauf, pro Stufe) – siehe `results/`.
@@ -35,6 +38,7 @@ python main.py          # -> results/*.csv, results/figures/*.png
 - **robust** (montage-unabhängig): Laufzeit, Schwungdauer, Rhythmus, Richtungsänderung,
   Rotation Rumpf/Ski, Phase Rumpf vs. Ski, Rumpf-Seitneigung, horizontale Rumpfbeschleunigung, Knie-Bewegungsumfang
 - **modellabhängig** (Ski-Koordinatensystem aus Stand-Kalibrierung): Kantwinkel Unter-/Oberschenkel, Angulation
-- **nicht interpretierbar** ohne Hangneigung: Vor-/Rücklage (`shank_fwd_delta_deg`)
+- Vor-/Rücklage wird nicht ausgewertet.
+- Der Kurs war symmetrisch gesteckt → Links/Rechts-Unterschiede sind Fahrer*innen-Merkmale.
 
 n = 1 Person pro Stufe → Fallbeschreibungen, keine verallgemeinerbaren Gruppenunterschiede.

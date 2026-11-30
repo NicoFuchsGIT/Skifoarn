@@ -4,7 +4,7 @@ Ablauf:
   1. Datenprüfung & Bereinigung (Bitfehler, Init-Zeile, Sensortest 160644 ausgeschlossen)
   2. Orientierung aus der DOT-Sensorfusion (Euler -> Quaternion), Check am Schwerkraftvektor
   3. Synchronisation (gemeinsamer Start, Prüfung über Schnee-Vibrationen)
-  4. Statische Kalibrierung im Stillstand nach dem Einstecken des Handys
+  4. Stillstand vor Schwung 1 -> Skirichtung (Segmentwinkel kommen direkt aus der Sensorfusion)
   5. Schwungerkennung: 6 Schwünge (1. = rechts), Bremsschwung verworfen
   6. Kennwerte pro Schwung / Lauf / Stufe + Abbildungen
 
@@ -15,11 +15,11 @@ import pandas as pd
 from skianalyse.config import EXCLUDED, LEVELS, RESULTS_DIR, TRIALS
 from skianalyse.metrics import trial_metrics, turn_metrics
 from skianalyse.pipeline import process_trial
-from skianalyse import plots
+from skianalyse import plots, poster_figures
 
 KEY_TURN = ["duration_s", "heading_shank_deg", "peak_yaw_shank", "sternum_rot_ratio", "incl_shank_deg",
             "incl_thigh_deg", "torso_side_tilt_deg", "angulation_deg", "knee_range_deg",
-            "sternum_lat_acc_g", "vert_damping", "shank_fwd_delta_deg"]
+            "knee_mean_deg", "sternum_lat_acc_g", "vert_damping"]
 KEY_TRIAL = ["run_time_s", "turn_dur_mean_s", "turn_dur_cv_pct", "sym_duration_pct",
              "sym_incl_shank_pct", "sternum_yaw_lag_ms", "sternum_only_turns",
              "sternum_only_edgechange_err_s"]
@@ -63,6 +63,8 @@ def main():
     plots.fig_timeseries(results, fig_dir / "03_zeitverlauf_vergleich.png")
     plots.fig_turn_cycle(results, fig_dir / "04_mittlerer_schwung.png")
     plots.fig_metrics(turns, trials, fig_dir / "05_kennwerte.png")
+    poster_figures.fig_setup(fig_dir / "poster_abb1_setup.png")
+    poster_figures.fig_cycle(results, fig_dir / "poster_abb2_schwungverlauf.png")
 
     pd.set_option("display.width", 200)
     print("\nZusammenfassung je Stufe:\n", summary.to_string())

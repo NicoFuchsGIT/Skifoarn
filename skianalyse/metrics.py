@@ -33,7 +33,7 @@ def turn_metrics(res):
         torso = sgn * side[a:b]
         ipk = int(np.argmax(inc["shank"]))
         head = {s: abs(np.trapezoid(D[s]["yaw_lp"].to_numpy()[a:b], dx=1 / FS)) for s in D}
-        knee = D["shank"]["knee_flex"].to_numpy()[a:b]
+        knee = D["shank"]["knee_angle"].to_numpy()[a:b]
         rows.append(dict(
             level=tr.level, trial=tr.name, stamp=tr.stamp, turn=k, dir=x["dir"],
             leg_role="Außenbein" if x["dir"] == "L" else "Innenbein",
@@ -48,7 +48,6 @@ def turn_metrics(res):
             angulation_deg=float(inc["shank"][ipk] - torso[ipk]),
             knee_range_deg=float(knee.max() - knee.min()),
             knee_mean_deg=float(knee.mean()),
-            shank_fwd_delta_deg=float(D["shank"]["incl_fwd"].to_numpy()[a:b].mean() - res["static_lean"]),
             sternum_rot_ratio=head["sternum"] / head["shank"],
             sternum_lat_acc_g=float(D["sternum"]["acch_lp"].to_numpy()[a:b].max() / G),
             vert_damping=_rms(D["sternum"]["accv_band"].to_numpy()[a:b]) / _rms(D["shank"]["accv_band"].to_numpy()[a:b]),
@@ -91,5 +90,6 @@ def trial_metrics(res, turn_rows):
         sternum_yaw_lag_ms=lag / FS * 1000, sternum_yaw_lag_r=rr,
         sternum_only_turns=len(st_turns), sternum_only_edgechange_err_s=bound_err,
         static_shank_lean_deg=res["static_lean"], static_knee_deg=res["knee_static"],
+        **res["calib"],
         note=res["note"],
     )

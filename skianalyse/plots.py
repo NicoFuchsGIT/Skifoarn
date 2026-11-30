@@ -97,7 +97,7 @@ def turn_cycles(results):
         sig = {
             "Kantwinkel Unterschenkel [°]": lat_sh,
             "Seitneigung Rumpf [°]": side,
-            "Kniewinkel (Achsen OS/US) [°]": D["shank"]["knee_flex"].to_numpy() + res["knee_static"],
+            "Kniewinkel [°]": D["shank"]["knee_angle"].to_numpy(),
             "Gierrate Ski [°/s]": D["shank"]["yaw_lp"].to_numpy(),
             "Gierrate Rumpf [°/s]": D["sternum"]["yaw_lp"].to_numpy(),
         }
@@ -114,7 +114,7 @@ def turn_cycles(results):
 def fig_turn_cycle(results, path):
     cyc = turn_cycles(results)
     names = ["Gierrate Ski [°/s]", "Gierrate Rumpf [°/s]", "Kantwinkel Unterschenkel [°]",
-             "Seitneigung Rumpf [°]", "Kniewinkel (Achsen OS/US) [°]"]
+             "Seitneigung Rumpf [°]", "Kniewinkel [°]"]
     pct = np.linspace(0, 100, 101)
     fig, axes = plt.subplots(1, len(names), figsize=(16, 3.8), sharex=True)
     for ax, name in zip(axes, names):
@@ -142,7 +142,7 @@ def fig_timeseries(results, path):
     rows = [("Gierrate [°/s] (+ = links)", "yaw_lp", ["shank", "thigh", "sternum"]),
             ("Querneigung Ski-System [°]", "incl_lat", ["shank", "thigh"]),
             ("Seitneigung Rumpf [°]", "side_tilt", ["sternum"]),
-            ("Kniebeugung rel. Stand [°]", "knee_flex", ["shank"]),
+            ("Kniewinkel [°]", "knee_angle", ["shank"]),
             ("Horiz. Beschl. Rumpf [g]", "acch_lp", ["sternum"])]
     fig, axes = plt.subplots(len(rows), 3, figsize=(14, 10), sharex="col", sharey="row")
     for j, lv in enumerate(LEVELS):
@@ -159,7 +159,7 @@ def fig_timeseries(results, path):
                 y = res["data"][seg][col].to_numpy()[sl]
                 if col == "acch_lp":
                     y = y / 9.81
-                label = "Knie" if col == "knee_flex" else SEGMENT_LABEL[seg]
+                label = "Knie" if col == "knee_angle" else SEGMENT_LABEL[seg]
                 ax.plot(res["t"][sl] - t0, y, color=SEG_COLOR[seg], label=label)
             if j == 0:
                 ax.set_ylabel(lab)
@@ -179,7 +179,7 @@ def fig_timeseries(results, path):
 
 
 METRICS = [
-    # key, Titel, Ebene ('turn'|'trial'), Smartphone an der Brust ableitbar?
+    # key, Titel, Ebene ('turn'|'trial'), allein mit der Sternum-IMU bestimmbar?
     ("run_time_s", "Laufzeit Schwung 1–6 [s]", "trial", True),
     ("duration_s", "Schwungdauer [s]", "turn", True),
     ("turn_dur_cv_pct", "Rhythmus-Variabilität CV [%]", "trial", True),
@@ -191,7 +191,7 @@ METRICS = [
     ("angulation_deg", "Angulation Unterschenkel − Rumpf [°]", "turn", False),
     ("knee_range_deg", "Knie Beuge-Streck-Umfang [°]", "turn", False),
     ("sternum_lat_acc_g", "Horiz. Beschleunigung Rumpf [g]", "turn", True),
-    ("sym_duration_pct", "Asymmetrie Schwungdauer L−R [%]", "trial", True),
+    ("sym_duration_pct", "Asymmetrie Schwungdauer L−R [%] (Kurs symmetrisch)", "trial", True),
 ]
 
 
@@ -216,12 +216,12 @@ def fig_metrics(turns_df, trials_df, path):
                 ax.scatter(np.full(len(tm), i + 0.36), tm, marker="D", s=22, color=LEVEL_COLOR[lv],
                            edgecolor=TEXT, linewidth=0.5, zorder=4)
         ax.set_xticks(range(len(LEVELS)), LEVELS)
-        ax.set_title(("[Handy] " if phone else "") + title, fontsize=9, loc="left")
+        ax.set_title(("[Sternum] " if phone else "") + title, fontsize=9, loc="left")
         ax.grid(axis="x", visible=False)
     for ax in list(axes.flat)[n:]:
         ax.axis("off")
     fig.suptitle("Kennwerte je Könnensstufe – Punkte = einzelne Schwünge bzw. Läufe, Raute = Laufmittel, "
-                 "Strich = Mittelwert.  [Handy] = allein mit Brust-Sensor (≈ Smartphone) bestimmbar",
+                 "Strich = Mittelwert.  [Sternum] = allein mit der Sternum-IMU bestimmbar",
                  x=0.01, ha="left", fontsize=9)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     fig.savefig(path)

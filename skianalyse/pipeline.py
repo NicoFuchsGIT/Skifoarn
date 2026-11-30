@@ -12,6 +12,9 @@ from .segmentation import (detect_turns, lowpass, resample_common, select_run_tu
 def ski_frame(d_shank, idx_static):
     """Ski-Koordinatensystem aus dem Unterschenkel-Sensor.
 
+    Alle Segmentwinkel kommen aus der Sensorfusion relativ zur Schwerkraft (Welt-Z) und
+    brauchen keine aufrechte Referenzhaltung. Der Stillstand liefert nur die Skirichtung.
+
     Annahme: Im Stillstand neigt sich der Unterschenkel (Skischuh-Vorlage) nur nach
     vorne. Die horizontale Projektion seiner Längsachse liefert damit die Fahrt-/
     Skirichtung; dieser Vektor wird ins Sensorsystem übertragen und rotiert ab dann
@@ -73,6 +76,9 @@ def process_trial(trial):
     start = max(start, end - int(3 * FS))  # max. die letzten 3 s des Stillstands
     idx_static = np.arange(start, end + 1)
 
+    calib = dict(calib_t0=float(t[idx_static[0]]), calib_t1=float(t[idx_static[-1]]),
+                 calib_sternum_tilt_deg=float(D["sternum"]["tilt"].to_numpy()[idx_static].mean()),
+                 calib_shank_tilt_deg=float(D["shank"]["tilt"].to_numpy()[idx_static].mean()))
     for rep in qc:
         d = D[rep["segment"]]
         m = np.zeros(len(d), bool)
@@ -96,8 +102,10 @@ def process_trial(trial):
     Ls = D["shank"][["L_x", "L_y", "L_z"]].to_numpy()
     knee = np.degrees(np.arccos(np.clip((Lt * Ls).sum(1), -1, 1)))
     knee_static = knee[idx_static].mean()
-    D["shank"]["knee_flex"] = lowpass(knee - knee_static, 3)
+    # absoluter Kniewinkel (Winkel zwischen den Längsachsen, aus der schwerkraftreferenzierten
+    # Sensorfusion) – unabhängig von der Haltung im Stand (Anfänger*in: auf Stöcke gestützt)
+    D["shank"]["knee_angle"] = lowpass(knee, 3)
 
     return dict(trial=trial, data=D, t=t, turns_all=turns, yaw_ref=w, run=run, brake=brake,
                 note=note, idx_static=idx_static, static_lean=static_lean,
-                knee_static=float(knee_static), sync=sync, qc=qc)
+                knee_static=float(knee_static), sync=sync, calib=calib, qc=qc)
