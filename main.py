@@ -1,16 +1,73 @@
-# This is a sample Python script.
+"""Skiprojekt – Thema 3 „Der/die ideale Skifahrer*in“: IMU-Auswertung.
 
-# Press Umschalt+F10 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
+Ablauf:
+  1. Datenprüfung & Bereinigung (Bitfehler, Init-Zeile, Sensortest 160644 ausgeschlossen)
+  2. Orientierung aus der DOT-Sensorfusion (Euler -> Quaternion), Check am Schwerkraftvektor
+  3. Synchronisation (gemeinsamer Start, Prüfung über Schnee-Vibrationen)
+  4. Statische Kalibrierung im Stillstand nach dem Einstecken des Handys
+  5. Schwungerkennung: 6 Schwünge (1. = rechts), Bremsschwung verworfen
+  6. Kennwerte pro Schwung / Lauf / Stufe + Abbildungen
+
+Aufruf:  python main.py      -> Ergebnisse in ./results
+"""
+import pandas as pd
+
+from skianalyse.config import EXCLUDED, LEVELS, RESULTS_DIR, TRIALS
+from skianalyse.metrics import trial_metrics, turn_metrics
+from skianalyse.pipeline import process_trial
+from skianalyse import plots
+
+KEY_TURN = ["duration_s", "heading_shank_deg", "peak_yaw_shank", "sternum_rot_ratio", "incl_shank_deg",
+            "incl_thigh_deg", "torso_side_tilt_deg", "angulation_deg", "knee_range_deg",
+            "sternum_lat_acc_g", "vert_damping", "shank_fwd_delta_deg"]
+KEY_TRIAL = ["run_time_s", "turn_dur_mean_s", "turn_dur_cv_pct", "sym_duration_pct",
+             "sym_incl_shank_pct", "sternum_yaw_lag_ms", "sternum_only_turns",
+             "sternum_only_edgechange_err_s"]
 
 
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press Strg+F8 to toggle the breakpoint.
+def main():
+    RESULTS_DIR.mkdir(exist_ok=True)
+    fig_dir = RESULTS_DIR / "figures"
+    fig_dir.mkdir(exist_ok=True)
+
+    results, turn_rows, trial_rows, qc_rows = [], [], [], []
+    for tr in TRIALS:
+        res = process_trial(tr)
+        results.append(res)
+        rows = turn_metrics(res)
+        turn_rows += rows
+        trial_rows.append({**trial_metrics(res, rows), **res["sync"]})
+        qc_rows += res["qc"]
+        print(f"{tr.name:12s} {tr.stamp}  {res['note']}")
+    for stamp, why in EXCLUDED.items():
+        print(f"ausgeschlossen {stamp}: {why}")
+
+    turns = pd.DataFrame(turn_rows)
+    trials = pd.DataFrame(trial_rows)
+    qc = pd.DataFrame(qc_rows)
+
+    # Zusammenfassung je Stufe: Mittelwert ± SD über Schwünge bzw. Läufe
+    s1 = turns.groupby("level")[KEY_TURN].agg(["mean", "std"])
+    s2 = trials.groupby("level")[KEY_TRIAL].agg(["mean", "std"])
+    summary = pd.concat([s1, s2], axis=1).reindex(LEVELS).T.round(3)
+    by_dir = turns.groupby(["level", "dir"])[KEY_TURN].mean().round(2)
+
+    qc.round(3).to_csv(RESULTS_DIR / "qc_sensoren.csv", index=False)
+    turns.round(3).to_csv(RESULTS_DIR / "kennwerte_schwung.csv", index=False)
+    trials.round(3).to_csv(RESULTS_DIR / "kennwerte_lauf.csv", index=False)
+    summary.to_csv(RESULTS_DIR / "zusammenfassung_stufen.csv")
+    by_dir.to_csv(RESULTS_DIR / "zusammenfassung_richtung.csv")
+
+    plots.fig_quality(results, fig_dir / "01_datenqualitaet.png")
+    plots.fig_turns(results, fig_dir / "02_schwungerkennung.png")
+    plots.fig_timeseries(results, fig_dir / "03_zeitverlauf_vergleich.png")
+    plots.fig_turn_cycle(results, fig_dir / "04_mittlerer_schwung.png")
+    plots.fig_metrics(turns, trials, fig_dir / "05_kennwerte.png")
+
+    pd.set_option("display.width", 200)
+    print("\nZusammenfassung je Stufe:\n", summary.to_string())
+    print(f"\nErgebnisse in {RESULTS_DIR}")
 
 
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('PyCharm')
-
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+if __name__ == "__main__":
+    main()
