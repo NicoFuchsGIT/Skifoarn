@@ -50,8 +50,11 @@ def turn_metrics(res):
             knee_mean_deg=float(knee.mean()),
             sternum_rot_ratio=head["sternum"] / head["shank"],
             sternum_lat_acc_g=float(D["sternum"]["acch_lp"].to_numpy()[a:b].max() / G),
+            # Gleichgewichtsneigung arctan(a_q/g) und Ausnutzung durch den Kantwinkel
+            incl_required_deg=float(np.degrees(np.arctan(D["sternum"]["acch_lp"].to_numpy()[a:b].max() / G))),
             vert_damping=_rms(D["sternum"]["accv_band"].to_numpy()[a:b]) / _rms(D["shank"]["accv_band"].to_numpy()[a:b]),
         ))
+        rows[-1]["edge_ratio"] = rows[-1]["incl_shank_deg"] / rows[-1]["incl_required_deg"]
     return rows
 
 
@@ -66,6 +69,15 @@ def trial_metrics(res, turn_rows):
     def sym(key):
         l, r = np.mean([x[key] for x in L]), np.mean([x[key] for x in R])
         return float((l - r) / ((l + r) / 2) * 100)
+
+    # Rhythmus über Schwungpaare (1R+2L, 3R+4L, 5R+6L): unabhängig vom L/R-Wechsel,
+    # der wegen der einseitigen Instrumentierung die Einzelschwungdauern verzerrt
+    pairs = dur[0::2] + dur[1::2]
+    # Geschwindigkeit aus der Kreisbewegung: v = a_q / ω (Sternum-Horizontalbeschl., Ski-Gierrate)
+    acc_h = D["sternum"]["acch_lp"].to_numpy()[a:b]
+    omega = np.radians(np.abs(D["shank"]["yaw_lp"].to_numpy()[a:b]))
+    mov = omega > np.radians(40)
+    speed = float(np.median(acc_h[mov] / omega[mov])) if mov.sum() > FS // 2 else np.nan
 
     # Phase Rumpf vs. Ski (Gierrate, Laufabschnitt), + = Rumpf dreht später als der Schuh
     lag, rr = xcorr_lag(D["sternum"]["yaw_lp"].to_numpy()[a:b], D["shank"]["yaw_lp"].to_numpy()[a:b], int(0.6 * FS))
@@ -85,6 +97,8 @@ def trial_metrics(res, turn_rows):
         run_time_s=float(t[b - 1] - t[a]),
         turn_dur_mean_s=float(inner.mean()),
         turn_dur_cv_pct=float(inner.std(ddof=1) / inner.mean() * 100),
+        cv_pair_pct=float(pairs.std(ddof=1) / pairs.mean() * 100),
+        speed_ms=speed,
         sym_duration_pct=sym("duration_s"),
         sym_incl_shank_pct=sym("incl_shank_deg"),
         sternum_yaw_lag_ms=lag / FS * 1000, sternum_yaw_lag_r=rr,

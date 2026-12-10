@@ -19,8 +19,8 @@ from skianalyse import plots, poster_figures
 
 KEY_TURN = ["duration_s", "heading_shank_deg", "peak_yaw_shank", "sternum_rot_ratio", "incl_shank_deg",
             "incl_thigh_deg", "torso_side_tilt_deg", "angulation_deg", "knee_range_deg",
-            "knee_mean_deg", "sternum_lat_acc_g", "vert_damping"]
-KEY_TRIAL = ["run_time_s", "turn_dur_mean_s", "turn_dur_cv_pct", "sym_duration_pct",
+            "knee_mean_deg", "sternum_lat_acc_g", "incl_required_deg", "edge_ratio", "vert_damping"]
+KEY_TRIAL = ["run_time_s", "speed_ms", "turn_dur_mean_s", "turn_dur_cv_pct", "cv_pair_pct", "sym_duration_pct",
              "sym_incl_shank_pct", "sternum_yaw_lag_ms", "sternum_only_turns",
              "sternum_only_edgechange_err_s"]
 

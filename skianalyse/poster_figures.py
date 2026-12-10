@@ -38,7 +38,7 @@ def _sensor(ax, xy, angle, label, text_xy, ha="left"):
 def fig_setup(path):
     """(a) Sensorplatzierung (Seitenansicht), (b) Kurs (Draufsicht)."""
     with plt.rc_context(RC):
-        fig, (a, b) = plt.subplots(1, 2, figsize=(COL_W, 2.0), gridspec_kw=dict(width_ratios=[1.05, 1]))
+        fig, (a, b) = plt.subplots(1, 2, figsize=(COL_W, 1.8), gridspec_kw=dict(width_ratios=[1.05, 1]))
         # ---------- (a) Skifahrer*in Seitenansicht (schematisch)
         a.set_xlim(-0.55, 1.25)
         a.set_ylim(-0.2, 1.62)
@@ -100,7 +100,7 @@ def fig_cycle(results, path):
               ("Kniewinkel", "Kniewinkel [°]", "°")]
     pct = np.linspace(0, 100, 101)
     with plt.rc_context(RC):
-        fig, axes = plt.subplots(2, 2, figsize=(COL_W, 2.6), sharex=True)
+        fig, axes = plt.subplots(2, 2, figsize=(COL_W, 2.15), sharex=True)
         for ax, (title, key, unit) in zip(axes.flat, panels):
             for lv in LEVELS:
                 arr = np.array(cyc[lv][key])
