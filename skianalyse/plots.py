@@ -180,48 +180,48 @@ def fig_timeseries(results, path):
 
 METRICS = [
     # key, Titel, Ebene ('turn'|'trial'), allein mit der Sternum-IMU bestimmbar?
+    ("speed_ms", "Geschwindigkeit v = a_q/ω [m/s]", "trial", False),
     ("run_time_s", "Laufzeit Schwung 1–6 [s]", "trial", True),
     ("duration_s", "Schwungdauer [s]", "turn", True),
-    ("turn_dur_cv_pct", "Rhythmus-Variabilität CV [%]", "trial", True),
-    ("heading_shank_deg", "Richtungsänderung Ski/Schwung [°]", "turn", False),
+    ("cv_pair_pct", "Rhythmus: CV Paar-Dauer [%]", "trial", True),
     ("sternum_rot_ratio", "Rotation Rumpf / Ski [–]", "turn", False),
     ("sternum_yaw_lag_ms", "Phase Rumpf vs. Ski [ms] (+ = Rumpf später)", "trial", False),
     ("incl_shank_deg", "Kantwinkel Unterschenkel [°]", "turn", False),
+    ("edge_ratio", "Kantwinkel / Gleichgewichtsneigung [–]", "turn", False),
     ("torso_side_tilt_deg", "Seitneigung Rumpf [°]", "turn", True),
     ("angulation_deg", "Angulation Unterschenkel − Rumpf [°]", "turn", False),
     ("knee_range_deg", "Knie Beuge-Streck-Umfang [°]", "turn", False),
     ("sternum_lat_acc_g", "Horiz. Beschleunigung Rumpf [g]", "turn", True),
-    ("sym_duration_pct", "Asymmetrie Schwungdauer L−R [%] (Kurs symmetrisch)", "trial", True),
 ]
 
 
 def fig_metrics(turns_df, trials_df, path):
+    """Mittelwert ± Standardabweichung je Könnensstufe (Schwung- bzw. Laufebene)."""
     n = len(METRICS)
     cols = 4
     rows = int(np.ceil(n / cols))
-    fig, axes = plt.subplots(rows, cols, figsize=(14, 3.0 * rows))
-    rng = np.random.default_rng(0)
+    fig, axes = plt.subplots(rows, cols, figsize=(14, 2.9 * rows))
     for ax, (key, title, level_kind, phone) in zip(axes.flat, METRICS):
         df = turns_df if level_kind == "turn" else trials_df
         for i, lv in enumerate(LEVELS):
-            sub = df[df["level"] == lv]
-            vals = sub[key].to_numpy()
-            x = i + rng.uniform(-0.16, 0.16, len(vals))
-            ax.scatter(x, vals, s=18 if level_kind == "turn" else 34, color=LEVEL_COLOR[lv], alpha=0.55,
-                       edgecolor="white", linewidth=0.6, zorder=3)
-            m = np.nanmean(vals)
-            ax.plot([i - 0.3, i + 0.3], [m, m], color=TEXT, lw=2, zorder=4)
-            if level_kind == "turn":  # Lauf-Mittelwerte als Rauten
-                tm = sub.groupby("trial")[key].mean().to_numpy()
-                ax.scatter(np.full(len(tm), i + 0.36), tm, marker="D", s=22, color=LEVEL_COLOR[lv],
-                           edgecolor=TEXT, linewidth=0.5, zorder=4)
+            vals = df.loc[df["level"] == lv, key].dropna().to_numpy()
+            m, sd = vals.mean(), vals.std(ddof=1)
+            ax.errorbar(i, m, yerr=sd, fmt="o", ms=8, color=LEVEL_COLOR[lv], ecolor=LEVEL_COLOR[lv],
+                        elinewidth=2, capsize=6, capthick=2, zorder=3)
+            ax.annotate(f"n={len(vals)}", (i, m - sd), xytext=(0, -4), textcoords="offset points",
+                        ha="center", va="top", fontsize=7, color=TEXT2)
+        lo, hi = ax.get_ylim()
+        ax.set_ylim(lo - 0.12 * (hi - lo), hi)
+        if np.sign(lo) != np.sign(hi):
+            ax.axhline(0, color=TEXT2, lw=0.8, zorder=1)
+        ax.set_xlim(-0.6, len(LEVELS) - 0.4)
         ax.set_xticks(range(len(LEVELS)), LEVELS)
         ax.set_title(("[Sternum] " if phone else "") + title, fontsize=9, loc="left")
         ax.grid(axis="x", visible=False)
     for ax in list(axes.flat)[n:]:
         ax.axis("off")
-    fig.suptitle("Kennwerte je Könnensstufe – Punkte = einzelne Schwünge bzw. Läufe, Raute = Laufmittel, "
-                 "Strich = Mittelwert.  [Sternum] = allein mit der Sternum-IMU bestimmbar",
+    fig.suptitle("Kennwerte je Könnensstufe: Mittelwert ± Standardabweichung über Schwünge (n = Schwünge) bzw. "
+                 "Läufe (n = Läufe).  [Sternum] = allein mit der Sternum-IMU bestimmbar.",
                  x=0.01, ha="left", fontsize=9)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     fig.savefig(path)
