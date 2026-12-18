@@ -218,7 +218,6 @@ def equation():
 # ----------------------------------------------------------------------------- Inhalt
 def build_body(rid_fig1, rid_fig2):
     turns, trials, t, p = load_numbers()
-    sync = pd.read_csv(RES / "synchronisation.csv")
     A, G, P = "Anfänger", "Gut", "Profi"
     LV = (A, G, P)
 
@@ -239,15 +238,13 @@ def build_body(rid_fig1, rid_fig2):
     f_turn = 1 / turns.groupby("level")["duration_s"].mean().min()        # schnellste Schwungfolge
     n_t = turns.groupby("level").size()
     n_r = trials.groupby("level").size()
-    start_max = sync[["thigh_start_ms", "sternum_start_ms"]].abs().to_numpy().max()
-    vib_max = sync["thigh_vib_resid_ms"].abs().max()
 
     x = []
     # ---------------- Einleitung
     x.append(heading("Einleitung"))
     x.append(para(
         "Beim Kurzschwung soll der Oberkörper möglichst ruhig bleiben, während die Bewegung aus den Beinen "
-        "kommt (Bon et al., 2021). Lehrplanelemente wie Kippen, Hüftknick oder Oberkörperrotation lassen sich "
+        "kommt (Bon et al., 2021). Bewegungen wie Kippen, Hüftknick oder Oberkörperrotation lassen sich "
         "mit Inertialsensoren (IMUs) quantifizieren (Debertin et al., 2022), und Schwungwechsel sind bereits mit "
         "einem Gyroskop am Skischuh erkennbar (Martínez et al., 2019).", jc="both"))
     x.append(para("**Forschungsfragen:**", after=20))
@@ -257,9 +254,10 @@ def build_body(rid_fig1, rid_fig2):
     # ---------------- Methoden
     x.append(heading("Methoden"))
     x.append(para(
-        "Drei Männer fuhren am 30.11.2026 mit eigener Ausrüstung: ein Anfänger mit wenig Erfahrung (26 J.), "
-        "ein guter Gelegenheitsfahrer, der etwa einmal pro Saison fährt (22 J.), und ein Profi (26 J., "
-        "Skilehrer, Hobbyrennen). Jeder fuhr aus dem Stand drei Läufe mit frei gewählter, nicht begrenzter "
+        "Am 30.11.2026 wurden drei männliche Probanden unterschiedlichen Könnens mit eigener Ausrüstung "
+        "gemessen: ein Anfänger mit wenig Erfahrung (26 J.), ein guter Gelegenheitsfahrer, der etwa einmal pro "
+        "Saison fährt (22 J.), und ein Profi (26 J., Skilehrer, Hobbyrennen). Jeder fuhr aus dem Stand drei "
+        "Läufe mit frei gewählter, nicht begrenzter "
         "Geschwindigkeit durch einen symmetrischen Kurs mit sechs Schwüngen (erster nach rechts, ca. 4 m "
         "Torabstand) auf einer flachen blauen Piste (überwiegend Kunstschnee, −5 °C; Abbildung 1). Wegen eines "
         "leeren Sensor-Akkus fuhr der Profi einen vierten Lauf; alle Läufe wurden ausgewertet.", jc="both"))
@@ -273,13 +271,9 @@ def build_body(rid_fig1, rid_fig2):
     x.append(caption("Abbildung 1: (a) Sensorplatzierung; (b) Kurs mit erstem Schwung nach rechts "
                      "(R/L = Rechts-/Linksschwung; Bremsschwung nicht ausgewertet)."))
     x.append(para(
-        "Zeitsynchron heißt hier, dass alle Daten über die internen Zeitstempel der Sensoren auf eine gemeinsame "
-        f"Zeitbasis gebracht wurden (Startversätze ≤ {de(start_max, 0)} ms korrigiert). Laut Kreuzkorrelation der "
-        f"Skivibration betrug der Restversatz am Oberschenkel ≤ {de(vib_max, 0)} ms; für das Sternum wird er auf "
-        "±20 ms geschätzt. Zuvor wurden Bitfehler interpoliert und die Orientierung der Sensorfusion im "
-        "Stillstand am Schwerkraftvektor geprüft (Abweichung ≤ 2,5°).", jc="both"))
-    x.append(para(
-        "Ausgewertet wurde in Python 3.13 (NumPy 2.5, SciPy 1.18, pandas 3.0, Matplotlib 3.11). Wie bei Martínez "
+        "Ausgewertet wurde in Python 3.13 (NumPy 2.5, SciPy 1.18, pandas 3.0, Matplotlib 3.11). Vorab wurden "
+        "Bitfehler interpoliert und die Orientierung der Sensorfusion im Stillstand am Schwerkraftvektor geprüft "
+        "(Abweichung ≤ 2,5°). Wie bei Martínez "
         "et al. (2019) wurde phasenfrei mit einem Butterworth-Tiefpass 4. Ordnung gefiltert (2. Ordnung vor- und "
         "rückwärts), damit der Zeitvergleich zwischen Rumpf und Ski unverfälscht bleibt (Winter, 2009). Die "
         "Grenzfrequenzen (Winkel 3 Hz, Beschleunigung 1,5 Hz, Gierrate 1 Hz) liegen im Bereich von Martínez et "
