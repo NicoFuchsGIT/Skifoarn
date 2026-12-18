@@ -3,7 +3,7 @@
 Ablauf:
   1. Datenprüfung & Bereinigung (Bitfehler, Init-Zeile, Sensortest 160644 ausgeschlossen)
   2. Orientierung aus der DOT-Sensorfusion (Euler -> Quaternion), Check am Schwerkraftvektor
-  3. Synchronisation (gemeinsamer Start, Prüfung über Schnee-Vibrationen)
+  3. Synchronisation über die internen Sensoruhren (Startversatz je Lauf), Kontrolle über Schnee-Vibrationen
   4. Stillstand vor Schwung 1 -> Skirichtung (Segmentwinkel kommen direkt aus der Sensorfusion)
   5. Schwungerkennung: 6 Schwünge (1. = rechts), Bremsschwung verworfen
   6. Kennwerte pro Schwung / Lauf / Stufe + Abbildungen
@@ -14,7 +14,7 @@ import pandas as pd
 
 from skianalyse.config import EXCLUDED, LEVELS, RESULTS_DIR, TRIALS
 from skianalyse.metrics import trial_metrics, turn_metrics
-from skianalyse.pipeline import process_trial
+from skianalyse.pipeline import clock_offsets, process_trial
 from skianalyse import plots, poster_figures
 
 KEY_TURN = ["duration_s", "heading_shank_deg", "peak_yaw_shank", "sternum_rot_ratio", "incl_shank_deg",
@@ -22,7 +22,7 @@ KEY_TURN = ["duration_s", "heading_shank_deg", "peak_yaw_shank", "sternum_rot_ra
             "knee_mean_deg", "sternum_lat_acc_g", "incl_required_deg", "edge_ratio", "vert_damping"]
 KEY_TRIAL = ["run_time_s", "speed_ms", "turn_dur_mean_s", "turn_dur_cv_pct", "cv_pair_pct", "sym_duration_pct",
              "sym_incl_shank_pct", "sternum_yaw_lag_ms", "sternum_only_turns",
-             "sternum_only_edgechange_err_s"]
+             "sternum_only_hits", "sternum_only_edgechange_err_s"]
 
 
 def main():
@@ -30,9 +30,12 @@ def main():
     fig_dir = RESULTS_DIR / "figures"
     fig_dir.mkdir(exist_ok=True)
 
-    results, turn_rows, trial_rows, qc_rows = [], [], [], []
+    clocks = clock_offsets(TRIALS)
+    print("Uhrenversatz zum Skischuh-Sensor [s]:", {k: round(v / 1e6, 4) for k, v in clocks.items()})
+    results, turn_rows, trial_rows, qc_rows, sync_rows = [], [], [], [], []
     for tr in TRIALS:
-        res = process_trial(tr)
+        res = process_trial(tr, clocks)
+        sync_rows.append({"trial": tr.name, "stamp": tr.stamp, **res["sync"]})
         results.append(res)
         rows = turn_metrics(res)
         turn_rows += rows
@@ -53,6 +56,7 @@ def main():
     by_dir = turns.groupby(["level", "dir"])[KEY_TURN].mean().round(2)
 
     qc.round(3).to_csv(RESULTS_DIR / "qc_sensoren.csv", index=False)
+    pd.DataFrame(sync_rows).round(1).to_csv(RESULTS_DIR / "synchronisation.csv", index=False)
     turns.round(3).to_csv(RESULTS_DIR / "kennwerte_schwung.csv", index=False)
     trials.round(3).to_csv(RESULTS_DIR / "kennwerte_lauf.csv", index=False)
     summary.to_csv(RESULTS_DIR / "zusammenfassung_stufen.csv")

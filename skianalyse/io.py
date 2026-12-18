@@ -46,9 +46,22 @@ def load_sensor(folder: str, stamp: str):
     d[EUL] = d[EUL].mask(bad_eul).ffill().bfill()
 
     stf = d["SampleTimeFine"].to_numpy(dtype=np.int64)
+    rep["stf0"] = int(stf[0])  # interne Sensoruhr (µs) beim ersten gültigen Sample
     dt = np.diff(stf) % 2**32  # µs-Zähler läuft bei 2^32 über
     t = np.concatenate([[0], np.cumsum(dt)]) / 1e6
     d.insert(0, "t", t)
     rep["duration_s"] = float(t[-1])
     rep["n"] = len(d)
     return d, rep
+
+
+def first_timestamp(folder: str, stamp: str):
+    """Sensor-ID und interne Uhrzeit (SampleTimeFine, µs) des ersten gültigen Samples (Zeile 1)."""
+    f = find_file(folder, stamp)
+    stf = pd.read_csv(f, skipinitialspace=True, usecols=["SampleTimeFine"], nrows=2)["SampleTimeFine"]
+    return f.name.split("_")[1], int(stf.iloc[1])
+
+
+def wrap_us(x):
+    """Differenz zweier SampleTimeFine-Werte (µs) unter Berücksichtigung des Überlaufs bei 2^32."""
+    return (int(x) + 2**31) % 2**32 - 2**31
