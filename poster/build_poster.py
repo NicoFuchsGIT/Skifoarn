@@ -63,8 +63,21 @@ def run(text, b=False, i=False, sz=None, color=None, vert=None):
     return f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
 
 
+NBSP = "\u00a0"
+
+
+def nobreak(text):
+    """Geschützte Leerzeichen, damit Zahl und Einheit bzw. Zeichen und Zahl nicht getrennt werden."""
+    text = re.sub(r"(\d) (?=(°C|°/s|°|%|ms|m/s²|m/s|m|Hz|s|g|J\.)(?![\w]))", "\\1" + NBSP, text)
+    text = re.sub(r"(^|[\s(])([≤≥±<>=]) (?=[\d−])", "\\1\\2" + NBSP, text)
+    text = re.sub(r"(?<![\w~])(\w) =", "\\1" + NBSP + "=", text)              # g = 9,81 / n = 18
+    text = re.sub(r"(\d)–(\d)", "\\1–\u2060\\2", text)                         # 0,09–0,24 nicht trennen
+    return text.replace("+ =", "+" + NBSP + "=").replace("ca. ", "ca." + NBSP)
+
+
 def rich(text, sz=BODY_SZ, color=None):
     """Mini-Markup: **fett**, _kursiv_, ^hoch^, ~tief~, [[Platzhalter]] (rot, von euch zu ergänzen)."""
+    text = nobreak(text)
     out = []
     for tok in re.split(r"(\[\[.+?\]\]|\*\*.+?\*\*|_.+?_|\^.+?\^|~.+?~)", text):
         if not tok:
@@ -84,7 +97,7 @@ def rich(text, sz=BODY_SZ, color=None):
     return "".join(out)
 
 
-def para(text="", style=None, jc=None, sz=BODY_SZ, after=50, before=None, keep_next=False, line=252, color=None):
+def para(text="", style=None, jc=None, sz=BODY_SZ, after=50, before=None, keep_next=False, line=240, color=None):
     ppr = ""
     if style:
         ppr += f'<w:pStyle w:val="{style}"/>'
@@ -107,7 +120,7 @@ def heading(text, level=2):
 
 
 def bullet(text):
-    return (f'<w:p><w:pPr><w:pStyle w:val="FormatvorlageAufzhlungen1"/><w:spacing w:after="30" w:line="252" w:lineRule="auto"/>'
+    return (f'<w:p><w:pPr><w:pStyle w:val="FormatvorlageAufzhlungen1"/><w:spacing w:after="30" w:line="240" w:lineRule="auto"/>'
             f'<w:ind w:left="300" w:hanging="220"/><w:rPr><w:lang w:val="de-DE"/></w:rPr></w:pPr>'
             f"{rich(text)}</w:p>")
 
@@ -125,14 +138,14 @@ def png_size(path):
 _img_id = [100]
 
 
-def image(rid, path, width_twips=COL_TWIPS):
+def image(rid, path, width_twips=COL_TWIPS, before=60):
     w, h = png_size(path)
     cx = width_twips * EMU_PER_TWIP
     cy = int(cx * h / w)
     _img_id[0] += 1
     n = _img_id[0]
     return (
-        '<w:p><w:pPr><w:keepNext/><w:spacing w:before="60" w:after="40"/><w:jc w:val="center"/></w:pPr>'
+        f'<w:p><w:pPr><w:keepNext/><w:spacing w:before="{before}" w:after="40"/><w:jc w:val="center"/></w:pPr>'
         '<w:r><w:rPr><w:noProof/></w:rPr><w:drawing>'
         f'<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/>'
         f'<wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="{n}" name="Abbildung {n}"/>'
@@ -205,6 +218,7 @@ def equation():
 # ----------------------------------------------------------------------------- Inhalt
 def build_body(rid_fig1, rid_fig2):
     turns, trials, t, p = load_numbers()
+    sync = pd.read_csv(RES / "synchronisation.csv")
     A, G, P = "Anfänger", "Gut", "Profi"
     LV = (A, G, P)
 
@@ -219,80 +233,87 @@ def build_body(rid_fig1, rid_fig2):
         return (m(df, key, P) + (m(df, key, A) + m(df, key, G)) / 2) / 2
 
     v = {lv: m(p, "speed_ms", lv) for lv in LV}
-    rt = {lv: m(p, "run_time_s", lv) for lv in LV}
     rot = {lv: m(t, "sternum_rot_ratio", lv) for lv in LV}
-    lag = {lv: m(p, "sternum_yaw_lag_ms", lv) for lv in LV}
-    inc = {lv: m(t, "incl_shank_deg", lv) for lv in LV}
-    er = {lv: m(t, "edge_ratio", lv) for lv in LV}
-    kn = {lv: m(t, "knee_range_deg", lv) for lv in LV}
     err = {lv: m(p, "sternum_only_edgechange_err_s", lv) for lv in LV}
+    hits, n_edges = int(trials["sternum_only_hits"].sum()), int(trials["sternum_only_ref"].sum())
+    f_turn = 1 / turns.groupby("level")["duration_s"].mean().min()        # schnellste Schwungfolge
     n_t = turns.groupby("level").size()
     n_r = trials.groupby("level").size()
+    start_max = sync[["thigh_start_ms", "sternum_start_ms"]].abs().to_numpy().max()
+    vib_max = sync["thigh_vib_resid_ms"].abs().max()
 
     x = []
     # ---------------- Einleitung
     x.append(heading("Einleitung"))
     x.append(para(
-        "Gute Skitechnik zeigt sich in einem ruhigen Oberkörper und aktiver Beinarbeit (Bon et al., 2021). "
-        "Lehrplan-Elemente wie Kippen oder Rotation lassen sich mit Inertialsensoren (IMUs) quantifizieren "
-        "(Debertin et al., 2022), und Schwungwechsel sind schon mit einem Sensor erkennbar (Martínez et al., "
-        "2019).", jc="both"))
+        "Beim Kurzschwung soll der Oberkörper möglichst ruhig bleiben, während die Bewegung aus den Beinen "
+        "kommt (Bon et al., 2021). Lehrplanelemente wie Kippen, Hüftknick oder Oberkörperrotation lassen sich "
+        "mit Inertialsensoren (IMUs) quantifizieren (Debertin et al., 2022), und Schwungwechsel sind bereits mit "
+        "einem Gyroskop am Skischuh erkennbar (Martínez et al., 2019).", jc="both"))
     x.append(para("**Forschungsfragen:**", after=20))
-    x.append(bullet("**F1:** Durch welche IMU-Kennwerte unterscheiden sich Anfänger, guter Fahrer und Profi?"))
-    x.append(bullet("**F2:** Wie lassen sich Defizite per Smartphone erkennen und gezielt trainieren?"))
+    x.append(bullet("**F1:** Welche IMU-Kennwerte zeichnen ideales Skifahren aus?"))
+    x.append(bullet("**F2:** Wie lassen sich Defizite per Smartphone erkennen und beheben?"))
 
     # ---------------- Methoden
     x.append(heading("Methoden"))
     x.append(para(
         "Drei Männer fuhren am 30.11.2026 mit eigener Ausrüstung: ein Anfänger mit wenig Erfahrung (26 J.), "
-        "ein guter Gelegenheitsfahrer mit etwa einem Skitag pro Saison (22 J.) und ein Profi (26 J., "
-        "Skilehrer, Hobbyrennen). Jeder fuhr drei Läufe (Profi: vier) durch einen symmetrisch gesteckten Kurs "
-        "mit sechs Schwüngen und ca. 4 m Torabstand auf einer flachen blauen Piste (überwiegend Kunstschnee, "
-        "−5 °C; Abbildung 1). Alle Läufe begannen aus dem Stand, die Geschwindigkeit war frei gewählt.",
-        jc="both"))
+        "ein guter Gelegenheitsfahrer, der etwa einmal pro Saison fährt (22 J.), und ein Profi (26 J., "
+        "Skilehrer, Hobbyrennen). Jeder fuhr aus dem Stand drei Läufe mit frei gewählter, nicht begrenzter "
+        "Geschwindigkeit durch einen symmetrischen Kurs mit sechs Schwüngen (erster nach rechts, ca. 4 m "
+        "Torabstand) auf einer flachen blauen Piste (überwiegend Kunstschnee, −5 °C; Abbildung 1). Wegen eines "
+        "leeren Sensor-Akkus fuhr der Profi einen vierten Lauf; alle Läufe wurden ausgewertet.", jc="both"))
     x.append(para(
-        "Drei IMUs (Movella DOT, Movella Inc., Enschede, NL, vormals Xsens; ±16 g, ±2000 °/s; 120 Hz) wurden "
-        "mit den Klettbändern des Herstellers am Sternum, in der Mitte des rechten Oberschenkels und an der "
-        "Oberkante des rechten Skischuhs befestigt. Alle Sensoren wurden in der Movella DOT App (Version "
-        "2025.1.1) auf einem Samsung Galaxy S21 FE 5G (SM-G990B/DS) gemeinsam gestartet und zeichneten damit "
-        "zeitsynchron auf.", jc="both"))
+        "Drei IMUs (Movella DOT, vormals Xsens DOT; Movella Inc., Henderson, NV, USA; ±16 g, ±2000 °/s, "
+        "120 Hz) wurden mit Klettbändern des Herstellers am Sternum, vorne mittig am rechten Oberschenkel und "
+        "hinten an der rechten Wade auf Höhe der Skischuh-Oberkante befestigt (vgl. Martínez et al., 2019) und "
+        "gemeinsam über die Movella DOT App (Version 2025.1.1) auf einem Samsung Galaxy S21 FE 5G "
+        "(SM-G990B/DS) gestartet.", jc="both"))
     x.append(image(rid_fig1, FIG / "poster_abb1_setup.png"))
-    x.append(caption("Abbildung 1: (a) Sensorplatzierung; (b) Kurs (R/L = rechts/links); der Bremsschwung "
-                     "wurde nicht ausgewertet."))
+    x.append(caption("Abbildung 1: (a) Sensorplatzierung; (b) Kurs mit erstem Schwung nach rechts "
+                     "(R/L = Rechts-/Linksschwung; Bremsschwung nicht ausgewertet)."))
     x.append(para(
-        "Die Auswertung erfolgte in Python 3.13 (NumPy 2.5, SciPy 1.18, pandas 3.0, Matplotlib 3.11). Die "
-        "Orientierung wurde aus der Sensorfusion als Quaternion berechnet und in Ruhe am Schwerkraftvektor "
-        "geprüft (< 2,5°). Der Restversatz zwischen Oberschenkel- und Skischuhsensor lag laut Kreuzkorrelation "
-        "der Skivibration bei ≤ 8 ms. Gefiltert wurde mit einem Butterworth-Tiefpass 2. Ordnung vorwärts und "
-        "rückwärts, damit keine Phasenverschiebung den Zeitvergleich zwischen Rumpf und Ski verfälscht (Winter, "
-        "2009). Die Grenzfrequenz betrug 1 Hz für Drehraten (≈ 3 × Schwungfrequenz) und 3 Hz für Winkel.",
+        "Zeitsynchron heißt hier, dass alle Daten über die internen Zeitstempel der Sensoren auf eine gemeinsame "
+        f"Zeitbasis gebracht wurden (Startversätze ≤ {de(start_max, 0)} ms korrigiert). Laut Kreuzkorrelation der "
+        f"Skivibration betrug der Restversatz am Oberschenkel ≤ {de(vib_max, 0)} ms; für das Sternum wird er auf "
+        "±20 ms geschätzt. Zuvor wurden Bitfehler interpoliert und die Orientierung der Sensorfusion im "
+        "Stillstand am Schwerkraftvektor geprüft (Abweichung ≤ 2,5°).", jc="both"))
+    x.append(para(
+        "Ausgewertet wurde in Python 3.13 (NumPy 2.5, SciPy 1.18, pandas 3.0, Matplotlib 3.11). Wie bei Martínez "
+        "et al. (2019) wurde phasenfrei mit einem Butterworth-Tiefpass 4. Ordnung gefiltert (2. Ordnung vor- und "
+        "rückwärts), damit der Zeitvergleich zwischen Rumpf und Ski unverfälscht bleibt (Winter, 2009). Die "
+        "Grenzfrequenzen (Winkel 3 Hz, Beschleunigung 1,5 Hz, Gierrate 1 Hz) liegen im Bereich von Martínez et "
+        f"al. (0,5–3 Hz), über der Schwungfrequenz (≤ {de(f_turn, 1)} Hz) und unter der Skivibration (≥ 5 Hz).",
         jc="both"))
     x.append(para(
-        "Schwünge wurden an den Nulldurchgängen der Gierrate des Skischuhs getrennt (Martínez et al., 2019). Die "
-        "Kennwerte sind in Tabelle 1 definiert. Die Geschwindigkeit wurde als v = a~q~/ω geschätzt (a~q~ = "
-        "Querbeschleunigung des Sternums, ω = Gierrate des Skis). Weil der Kantwinkel mit v steigt, wurde er "
-        "zusätzlich auf die Gleichgewichtsneigung arctan(a~q~/g) bezogen. Um ein Smartphone in der Brusttasche "
-        "nachzubilden, wurden die Kantenwechsel auch allein aus dem Sternum-Sensor bestimmt.", jc="both"))
+        "Schwünge wurden an den Vorzeichenwechseln der Gierrate des Skischuhs getrennt (Kennwerte: Tabelle 1). "
+        "Die Geschwindigkeit wurde als v = a~h~/ω geschätzt (a~h~ = horizontale Beschleunigung des Sternums, "
+        "ω = Gierrate des Skis). Da der Kantwinkel mit v steigt, wurde er zusätzlich auf die "
+        "Gleichgewichtsneigung arctan(a~h~/g) bezogen (g = 9,81 m/s²). Um ein Smartphone in der Brusttasche "
+        "nachzubilden, wurden die Kantenwechsel auch allein aus dem Sternum bestimmt und mit dem Skischuh "
+        "verglichen.",
+        jc="both"))
     x.append(para(
         f"Angegeben sind Mittelwert ± Standardabweichung (MW ± SD) über Schwünge (n = {n_t[A]}/{n_t[G]}/"
-        f"{n_t[P]}) bzw. Läufe (n = {n_r[A]}/{n_r[G]}/{n_r[P]}). Da je Stufe nur eine Person gemessen wurde, "
-        "wurde auf Signifikanztests verzichtet. Ein Defizit liegt jenseits der Schwelle S zwischen dem Profi und "
-        "dem Mittel x̄~A,G~ der anderen beiden Stufen:",
+        f"{n_t[P]} für Anfänger/Gut/Profi) bzw. Läufe (n = {n_r[A]}/{n_r[G]}/{n_r[P]}). Da je Stufe nur eine "
+        "Person gemessen wurde, wurde auf Signifikanztests verzichtet. Als heuristische Defizitschwelle dient "
+        "der Mittelpunkt S zwischen dem Profi-Mittelwert x̄~Profi~ und dem Mittel x̄~A,G~ aus Anfänger und Gut:",
         jc="both", after=0))
     x.append(equation())
 
     # ---------------- Ergebnisse
     x.append(heading("Ergebnisse"))
     x.append(para(
-        f"Der Profi fuhr mit {de(v[P])} m/s am schnellsten (Tabelle 1). Der Rhythmus trennte die Stufen nicht, "
-        "da sich die Standardabweichungen stark überlappten.", jc="both"))
+        f"Der Profi fuhr mit {de(v[P])} m/s am schnellsten, die anderen mit {de(v[A])}–{de(v[G])} m/s "
+        "(Tabelle 1). Der Rhythmus trennte die Stufen nicht, da sich die SD stark überlappten.", jc="both"))
     x.append(para(
         f"Am deutlichsten unterschied sich die **Rumpfrotation** (Abbildung 2): Beim Profi drehte der Rumpf nur "
-        f"zu {de(rot[P] * 100, 0)} % mit und folgte dem Ski. Bei den anderen drehte er zu "
-        f"{de(rot[G] * 100, 0)}–{de(rot[A] * 100, 0)} % mit und vor dem Ski, der Schwung wurde also über den "
-        f"Oberkörper eingeleitet. Der Profi kantete am stärksten und nutzte den doppelten Kniebewegungsumfang. "
-        f"Relativ zur Gleichgewichtsneigung kanteten Profi und Anfänger gleich stark, der gute Fahrer "
-        f"weniger.", jc="both"))
+        f"zu {de(rot[P] * 100, 0)} % mit und folgte dem Ski verzögert. Bei Anfänger und gutem Fahrer drehte er "
+        f"zu {de(rot[G] * 100, 0)}–{de(rot[A] * 100, 0)} % mit und eilte dem Ski voraus. Der Profi kantete am "
+        "stärksten und nutzte den doppelten Kniebewegungsumfang. Relativ zur Gleichgewichtsneigung kanteten "
+        f"Profi und Anfänger ähnlich stark, der gute Fahrer kantete weniger. Allein aus dem Sternum wurden {hits} "
+        f"von {n_edges} Kantenwechseln erkannt (Abweichung < 0,5 s; Median {de(err[P], 2)}–"
+        f"{de(err[G], 2)} s).", jc="both"))
 
     # Tabelle 1: MW ± SD, Schwelle S (Gl. 1)
     def ms(df, key, lv, nd, sign=False):
@@ -304,7 +325,7 @@ def build_body(rid_fig1, rid_fig2):
 
     spec = [  # Label, key, df, nd, Sensor, Schwelle anzeigen?, Vorzeichen
         ("Geschwindigkeit v [m/s]", "speed_ms", p, 1, "St+US", False, False),
-        ("Rhythmus: CV^a^ [%]", "cv_pair_pct", p, 0, "St", False, False),
+        ("Rhythmus: CV^a^ [%]", "cv_pair_pct", p, 0, "US", False, False),
         ("Rotation Rumpf/Ski^b^ [–]", "sternum_rot_ratio", t, 2, "St+US", True, False),
         ("Phase Rumpf–Ski^c^ [ms]", "sternum_yaw_lag_ms", p, 0, "St+US", True, True),
         ("Kantwinkel US^d^ [°]", "incl_shank_deg", t, 0, "US", False, False),
@@ -316,32 +337,32 @@ def build_body(rid_fig1, rid_fig2):
         s_val = thr(df, key)
         s_txt = de(s_val, nd).replace("-", "−") if show_s else "–"
         rows.append([lab] + [ms(df, key, lv, nd, sign) for lv in LV] + [s_txt, sens])
-    x.append(para("Tabelle 1: Technikprofil (MW ± SD) und Schwelle S (Gl. 1; – = keine Schwelle "
-                  "festgelegt). ^a^ CV der Dauer von Schwungpaaren (R + L); ^b^ Drehwinkel Rumpf/Ski; "
-                  "^c^ Zeitversatz der Gierraten, + = Rumpf dreht später; ^d^ max. Neigung, + = kurveninnen; "
-                  "^e^ Beuge-Streck-Umfang. St/OS/US = Sternum/Oberschenkel/Skischuh.",
+    x.append(para("Tabelle 1: Technikprofil (MW ± SD) und Schwelle S (Gl. 1; – = keine Schwelle). ^a^ CV der "
+                  "Dauer von Schwungpaaren (R + L), CV = Variationskoeffizient; ^b^ Drehwinkel Rumpf/Ski; ^c^ Zeitversatz der Gierraten, "
+                  "+ = Rumpf später; ^d^ max. Neigung, + = kurveninnen; ^e^ Beuge-Streck-Umfang; "
+                  "St/OS/US = Sternum/Oberschenkel/Unterschenkel.",
                   style="Beschriftung", sz=None, after=60, keep_next=True, jc="left"))
     x.append(table(["Kennwert", "Anfänger", "Gut", "Profi", "S", "Sensor"], rows,
                    [1980, 1200, 1200, 1200, 620, 732], sz=16,
                    jcs=["left", "center", "center", "center", "center", "center"]))
-    x.append(para("", after=40, line=None))
-    x.append(image(rid_fig2, FIG / "poster_abb2_schwungverlauf.png"))
-    x.append(caption("Abbildung 2: Mittlerer Schwungverlauf (MW ± SD; 0/100 % = Kantenwechsel; + = kurveninnen; "
-                     "Gierrate = Drehung um die Lotrechte)."))
+    x.append(image(rid_fig2, FIG / "poster_abb2_schwungverlauf.png", before=160))
+    x.append(caption("Abbildung 2: Mittlerer Schwungverlauf (MW ± SD; 0/100 % = Kantenwechsel; + = in "
+                     "Schwungrichtung bzw. kurveninnen; Kniewinkel 0° = gestreckt)."))
 
     # ---------------- Diskussion
     x.append(heading("Diskussion"))
     x.append(para(
-        "**Der/die ideale Skifahrer*in (F1)** hält den Oberkörper ruhig und dreht ihn erst nach dem Ski "
-        "(Debertin et al., 2022). Der Kantwinkel entspricht der Gleichgewichtsneigung und wird durch Angulation "
-        "erreicht, und die Beine arbeiten aktiv mit großem Beuge-Streck-Umfang (Vecchiet, 2025). Der gute "
-        "Fahrer kantete relativ zur Geschwindigkeit zu wenig, passend zu seinem gleitenden Stil.",
-        jc="both"))
+        "**Der/die ideale Skifahrer*in (F1)** dreht den Oberkörper weniger und später als den Ski und hält ihn "
+        "so ruhig, wie es für den Kurzschwung gefordert wird (Bon et al., 2021); Anfänger und guter Fahrer "
+        "leiteten den Schwung dagegen über den Oberkörper ein. Der Profi kantete entsprechend der "
+        "Gleichgewichtsneigung und bewegte die Beine mit großem Beuge-Streck-Umfang, also dynamisch statt in "
+        "fixer Haltung (Vecchiet, 2025). Der gute Fahrer kantete relativ zur Geschwindigkeit zu wenig auf, was "
+        "auf gedriftete Schwünge hindeutet.", jc="both"))
     x.append(para(
-        "**Smartphone-Strategie (F2):** Allein mit dem Sternum-Sensor, den ein Smartphone in der Brusttasche "
-        f"ersetzen kann, wurden die Kantenwechsel auf {de(err[P], 2)}–{de(err[G], 2)} s genau erkannt. Für "
-        "Rotation, Kantwinkel und Knie ist ein zusätzlicher Beinsensor nötig. Der Ablauf lautet: messen, mit S "
-        "vergleichen, gezielt üben und erneut messen (Tabelle 2).", jc="both"))
+        "**Smartphone-Strategie (F2):** Ein Smartphone in der Brusttasche könnte den Sternum-Sensor ersetzen und "
+        f"Schwungwechsel (hier {de(hits / n_edges * 100, 0)} % erkannt), Rhythmus und Laufzeit erfassen; für "
+        "Rotation, Phase, Kantwinkel und Knie ist zusätzlich ein Beinsensor nötig. Die Strategie lautet: messen, mit S vergleichen, gezielt üben und erneut messen "
+        "(Tabelle 2).", jc="both"))
 
     def affected(key, df, low_is_bad):
         s_val = thr(df, key)
@@ -361,9 +382,9 @@ def build_body(rid_fig1, rid_fig2):
     x.append(table(["Defizit", "Erkennung", "Betroffen", "Training"], strat,
                    [1400, 2450, 900, 2182], sz=16, jcs=["left", "left", "center", "left"]))
     x.append(para(
-        "**Limitationen:** Mit einer Person je Stufe und eigener Ausrüstung sind die Schwellen nur "
-        "Orientierungswerte. Da nur das rechte Bein instrumentiert war, ließ sich die Links-Rechts-Symmetrie "
-        "nicht bestimmen, und der Zeitversatz des Sternums war nicht prüfbar.",
+        "**Limitationen:** Mit einer Person je Stufe sind die Schwellen nur Orientierungswerte. Die "
+        "Links-Rechts-Symmetrie war nicht bestimmbar (nur rechtes Bein instrumentiert), und ein Smartphone "
+        "wurde nicht getestet.",
         jc="both", before=80))
 
     # ---------------- Literatur

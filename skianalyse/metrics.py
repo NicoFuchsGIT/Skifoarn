@@ -50,7 +50,7 @@ def turn_metrics(res):
             knee_mean_deg=float(knee.mean()),
             sternum_rot_ratio=head["sternum"] / head["shank"],
             sternum_lat_acc_g=float(D["sternum"]["acch_lp"].to_numpy()[a:b].max() / G),
-            # Gleichgewichtsneigung arctan(a_q/g) und Ausnutzung durch den Kantwinkel
+            # Gleichgewichtsneigung arctan(a_h/g) und Ausnutzung durch den Kantwinkel
             incl_required_deg=float(np.degrees(np.arctan(D["sternum"]["acch_lp"].to_numpy()[a:b].max() / G))),
             vert_damping=_rms(D["sternum"]["accv_band"].to_numpy()[a:b]) / _rms(D["shank"]["accv_band"].to_numpy()[a:b]),
         ))
@@ -73,7 +73,7 @@ def trial_metrics(res, turn_rows):
     # Rhythmus über Schwungpaare (1R+2L, 3R+4L, 5R+6L): unabhängig vom L/R-Wechsel,
     # der wegen der einseitigen Instrumentierung die Einzelschwungdauern verzerrt
     pairs = dur[0::2] + dur[1::2]
-    # Geschwindigkeit aus der Kreisbewegung: v = a_q / ω (Sternum-Horizontalbeschl., Ski-Gierrate)
+    # Geschwindigkeit aus der Kreisbewegung: v = a_h / ω (Sternum-Horizontalbeschl., Ski-Gierrate)
     acc_h = D["sternum"]["acch_lp"].to_numpy()[a:b]
     omega = np.radians(np.abs(D["shank"]["yaw_lp"].to_numpy()[a:b]))
     mov = omega > np.radians(40)
@@ -87,10 +87,11 @@ def trial_metrics(res, turn_rows):
     ref_bounds = np.array([x["t0"] for x in run[1:]])  # Kantenwechsel 1/2 … 5/6
     st_bounds = np.array([x["t0"] for x in st_turns[1:]]) if len(st_turns) > 1 else np.array([])
     if len(st_bounds):
-        err = [np.min(np.abs(st_bounds - rb)) for rb in ref_bounds]
+        err = np.array([np.min(np.abs(st_bounds - rb)) for rb in ref_bounds])
         bound_err = float(np.median(err))
+        hits = int((err < 0.5).sum())          # erkannt = Abweichung zum Skischuh < 0,5 s
     else:
-        bound_err = np.nan
+        bound_err, hits = np.nan, 0
 
     return dict(
         level=res["trial"].level, trial=res["trial"].name, stamp=res["trial"].stamp,
@@ -103,6 +104,7 @@ def trial_metrics(res, turn_rows):
         sym_incl_shank_pct=sym("incl_shank_deg"),
         sternum_yaw_lag_ms=lag / FS * 1000, sternum_yaw_lag_r=rr,
         sternum_only_turns=len(st_turns), sternum_only_edgechange_err_s=bound_err,
+        sternum_only_hits=hits, sternum_only_ref=len(ref_bounds),
         static_shank_lean_deg=res["static_lean"], static_knee_deg=res["knee_static"],
         **res["calib"],
         note=res["note"],

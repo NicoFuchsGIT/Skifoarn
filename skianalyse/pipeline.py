@@ -1,12 +1,12 @@
-"""Verarbeitung eines Laufs: Laden -> Bereinigen -> Orientierung -> Sync -> Kalibrierung -> Schwünge."""
+"""Verarbeitung eines Laufs: Laden -> Bereinigen -> Orientierung -> Sync (Sensoruhren) -> Kalibrierung -> Schwünge."""
 import numpy as np
 from scipy.spatial.transform import Rotation
 
 from .config import FS, SEGMENTS
-from .io import load_sensor
+from .io import first_timestamp, load_sensor, wrap_us
 from .orientation import add_global, gravity_check
 from .segmentation import (detect_turns, lowpass, resample_common, select_run_turns,
-                           shift, static_mask, vibration_lag)
+                           static_mask, vibration_lag)
 
 
 def ski_frame(d_shank, idx_static):
@@ -36,7 +36,26 @@ def ski_frame(d_shank, idx_static):
     return f, left, static_lean
 
 
-def process_trial(trial):
+def clock_offsets(trials):
+    """Uhrenversatz jedes Sensors zum Skischuh-Sensor (µs), Median über alle Läufe.
+
+    Die DOT-Sensoren zählen ihre Zeit (SampleTimeFine) ab dem Einschalten; die Uhren
+    sind nicht auf eine gemeinsame Zeitbasis gesetzt. Der Versatz zweier Uhren ist aber
+    über die Messdauer praktisch konstant (Oberschenkel–Schuh: 8,27 s, Streuung ±2 ms
+    ohne Startfehler). Die Abweichung eines Laufs vom Median ist damit der Zeitpunkt,
+    zu dem der Sensor seine Aufnahme später (+) bzw. früher (−) als der Schuh begann.
+    """
+    acc = {}
+    for tr in trials:
+        first = {seg: first_timestamp(folder, tr.stamp) for folder, seg in SEGMENTS.items()}
+        ref = first["shank"][1]
+        for seg in ("thigh", "sternum"):
+            sid, s0 = first[seg]
+            acc.setdefault(sid, []).append(wrap_us(s0 - ref))
+    return {sid: float(np.median(v)) for sid, v in acc.items()}
+
+
+def process_trial(trial, clocks):
     qc = []
     raw = {}
     for folder, seg in SEGMENTS.items():
@@ -45,17 +64,20 @@ def process_trial(trial):
         rep.update(stamp=trial.stamp, trial=trial.name)
         qc.append(rep)
 
-    # --- Synchronisation: Start gemeinsam; Oberschenkel über Schnee-Vibrationen prüfen/korrigieren
-    lag_th, r_th = vibration_lag(raw["thigh"], raw["shank"])
-    lag_st, r_st = vibration_lag(raw["sternum"], raw["shank"])
-    sync = dict(thigh_lag=lag_th, thigh_r=r_th, sternum_lag=lag_st, sternum_r=r_st)
-    if r_th > 0.85 and lag_th != 0:
-        raw["thigh"] = shift(raw["thigh"], lag_th)
-        sync["thigh_corrected"] = True
-    else:
-        sync["thigh_corrected"] = False
-    # Sternum: Vibrationskorrelation zu schwach (Rumpf dämpft) -> keine Korrektur, nur dokumentiert
+    # --- Synchronisation über die internen Sensoruhren (gemeinsame Zeitbasis = Skischuh-Sensor)
+    stf0 = {rep["segment"]: (rep["sensor_id"], rep["stf0"]) for rep in qc}
+    sync = {}
+    for seg in ("thigh", "sternum"):
+        sid, s0 = stf0[seg]
+        start = (wrap_us(s0 - stf0["shank"][1]) - clocks[sid]) / 1e6   # s, + = Aufnahme später gestartet
+        raw[seg] = raw[seg].assign(t=raw[seg]["t"] + start)
+        sync[f"{seg}_start_ms"] = start * 1e3
     D = resample_common(raw)
+    # Kontrolle: Restversatz über Schnee-Vibrationen (5–20 Hz) nach der Ausrichtung
+    for seg in ("thigh", "sternum"):
+        lag, r = vibration_lag(D[seg], D["shank"])
+        sync[f"{seg}_vib_resid_ms"] = lag / FS * 1e3
+        sync[f"{seg}_vib_r"] = r
     t = D["shank"]["t"].to_numpy()
 
     # --- Schwünge (Referenz: Unterschenkel = Skirichtung)
