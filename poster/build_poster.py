@@ -215,7 +215,7 @@ def build_body(rid_fig1, rid_fig2):
         return df.loc[lv, (key, "std")]
 
     def thr(df, key):
-        """Gl. (1): Mittelpunkt zwischen Profi und dem Mittel aus Anfänger*in und Gut."""
+        """Gl. (1): Mittelpunkt zwischen Profi und dem Mittel aus Anfänger und Gut."""
         return (m(df, key, P) + (m(df, key, A) + m(df, key, G)) / 2) / 2
 
     v = {lv: m(p, "speed_ms", lv) for lv in LV}
@@ -238,22 +238,24 @@ def build_body(rid_fig1, rid_fig2):
         "(Debertin et al., 2022), und Schwungwechsel sind schon mit einem Sensor erkennbar (Martínez et al., "
         "2019).", jc="both"))
     x.append(para("**Forschungsfragen:**", after=20))
-    x.append(bullet("**F1:** Durch welche IMU-Kennwerte unterscheiden sich Anfänger*in, gute*r Fahrer*in und Profi?"))
+    x.append(bullet("**F1:** Durch welche IMU-Kennwerte unterscheiden sich Anfänger, guter Fahrer und Profi?"))
     x.append(bullet("**F2:** Wie lassen sich Defizite per Smartphone erkennen und gezielt trainieren?"))
 
     # ---------------- Methoden
     x.append(heading("Methoden"))
     x.append(para(
-        "Drei Personen (Anfänger*in, gute*r Fahrer*in, Profi; [[Alter, Geschlecht, Skierfahrung]]) fuhren am "
-        "30.11.2026 mit eigener Ausrüstung je drei Läufe (Profi: vier) durch einen symmetrisch gesteckten Kurs "
-        "mit sechs Schwüngen ([[Torabstand, Hangneigung, Schnee]]; Abbildung 1). Alle Läufe begannen aus dem "
-        "Stand; die Geschwindigkeit wurde nicht vorgegeben und nachträglich geschätzt.", jc="both"))
+        "Drei Männer fuhren am 30.11.2026 mit eigener Ausrüstung: ein Anfänger mit wenig Erfahrung (26 J.), "
+        "ein guter Gelegenheitsfahrer mit etwa einem Skitag pro Saison (22 J.) und ein Profi (26 J., "
+        "Skilehrer, Hobbyrennen). Jeder fuhr drei Läufe (Profi: vier) durch einen symmetrisch gesteckten Kurs "
+        "mit sechs Schwüngen und ca. 4 m Torabstand auf einer flachen blauen Piste (überwiegend Kunstschnee, "
+        "−5 °C; Abbildung 1). Alle Läufe begannen aus dem Stand, die Geschwindigkeit war frei gewählt.",
+        jc="both"))
     x.append(para(
-        "Drei IMUs (Movella DOT, Movella Inc., Enschede, NL, vormals Xsens; Firmware [[x.x]]; ±16 g, "
-        "±2000 °/s; 120 Hz) wurden mit [[Befestigung]] am Sternum, in der Mitte des rechten Oberschenkels und "
-        "an der Oberkante des rechten Skischuhs befestigt. Alle Sensoren wurden in der Movella DOT App "
-        "([[Version]]) auf einem [[Smartphone-Modell]] gemeinsam gestartet und zeichneten damit zeitsynchron "
-        "auf.", jc="both"))
+        "Drei IMUs (Movella DOT, Movella Inc., Enschede, NL, vormals Xsens; ±16 g, ±2000 °/s; 120 Hz) wurden "
+        "mit den Klettbändern des Herstellers am Sternum, in der Mitte des rechten Oberschenkels und an der "
+        "Oberkante des rechten Skischuhs befestigt. Alle Sensoren wurden in der Movella DOT App (Version "
+        "2025.1.1) auf einem Samsung Galaxy S21 FE 5G (SM-G990B/DS) gemeinsam gestartet und zeichneten damit "
+        "zeitsynchron auf.", jc="both"))
     x.append(image(rid_fig1, FIG / "poster_abb1_setup.png"))
     x.append(caption("Abbildung 1: (a) Sensorplatzierung; (b) Kurs (R/L = rechts/links); der Bremsschwung "
                      "wurde nicht ausgewertet."))
@@ -289,7 +291,7 @@ def build_body(rid_fig1, rid_fig2):
         f"zu {de(rot[P] * 100, 0)} % mit und folgte dem Ski. Bei den anderen drehte er zu "
         f"{de(rot[G] * 100, 0)}–{de(rot[A] * 100, 0)} % mit und vor dem Ski, der Schwung wurde also über den "
         f"Oberkörper eingeleitet. Der Profi kantete am stärksten und nutzte den doppelten Kniebewegungsumfang. "
-        f"Relativ zur Gleichgewichtsneigung kanteten Profi und Anfänger*in gleich stark, die gute Person "
+        f"Relativ zur Gleichgewichtsneigung kanteten Profi und Anfänger gleich stark, der gute Fahrer "
         f"weniger.", jc="both"))
 
     # Tabelle 1: MW ± SD, Schwelle S (Gl. 1)
@@ -314,12 +316,12 @@ def build_body(rid_fig1, rid_fig2):
         s_val = thr(df, key)
         s_txt = de(s_val, nd).replace("-", "−") if show_s else "–"
         rows.append([lab] + [ms(df, key, lv, nd, sign) for lv in LV] + [s_txt, sens])
-    x.append(para("Tabelle 1: Technikprofil (MW ± SD) und Schwelle S (Gl. 1; – = nicht trennscharf bzw. "
-                  "geschwindigkeitsabhängig). ^a^ CV der Dauer von Schwungpaaren (R + L); ^b^ Drehwinkel Rumpf/Ski; "
+    x.append(para("Tabelle 1: Technikprofil (MW ± SD) und Schwelle S (Gl. 1; – = keine Schwelle "
+                  "festgelegt). ^a^ CV der Dauer von Schwungpaaren (R + L); ^b^ Drehwinkel Rumpf/Ski; "
                   "^c^ Zeitversatz der Gierraten, + = Rumpf dreht später; ^d^ max. Neigung, + = kurveninnen; "
                   "^e^ Beuge-Streck-Umfang. St/OS/US = Sternum/Oberschenkel/Skischuh.",
-                  style="Beschriftung", sz=None, after=60, keep_next=True))
-    x.append(table(["Kennwert", "Anfänger*in", "Gut", "Profi", "S", "Sensor"], rows,
+                  style="Beschriftung", sz=None, after=60, keep_next=True, jc="left"))
+    x.append(table(["Kennwert", "Anfänger", "Gut", "Profi", "S", "Sensor"], rows,
                    [1980, 1200, 1200, 1200, 620, 732], sz=16,
                    jcs=["left", "center", "center", "center", "center", "center"]))
     x.append(para("", after=40, line=None))
@@ -332,8 +334,8 @@ def build_body(rid_fig1, rid_fig2):
     x.append(para(
         "**Der/die ideale Skifahrer*in (F1)** hält den Oberkörper ruhig und dreht ihn erst nach dem Ski "
         "(Debertin et al., 2022). Der Kantwinkel entspricht der Gleichgewichtsneigung und wird durch Angulation "
-        "erreicht, und die Beine arbeiten aktiv mit großem Beuge-Streck-Umfang (Vecchiet, 2025). Die gute "
-        "Person kantete relativ zur Geschwindigkeit zu wenig auf, passend zu ihrem gleitenden Fahrstil.",
+        "erreicht, und die Beine arbeiten aktiv mit großem Beuge-Streck-Umfang (Vecchiet, 2025). Der gute "
+        "Fahrer kantete relativ zur Geschwindigkeit zu wenig, passend zu seinem gleitenden Stil.",
         jc="both"))
     x.append(para(
         "**Smartphone-Strategie (F2):** Allein mit dem Sternum-Sensor, den ein Smartphone in der Brusttasche "
@@ -346,7 +348,7 @@ def build_body(rid_fig1, rid_fig2):
         hit = [lv for lv in (A, G) if (m(df, key, lv) < s_val) == low_is_bad]
         return ", ".join({"Anfänger": "A", "Gut": "G"}[h] for h in hit) or "–"
 
-    x.append(para("Tabelle 2: Defizite, Schwelle S und Training (A = Anfänger*in, G = Gut).",
+    x.append(para("Tabelle 2: Defizite, Schwelle S und Training (A = Anfänger, G = Gut).",
                   style="Beschriftung", sz=None, after=60, keep_next=True))
     strat = [
         ["Rumpfrotation", f"Rotation > {de(thr(t, 'sternum_rot_ratio'), 2)}, Phase < {de(thr(p, 'sternum_yaw_lag_ms'), 0)} ms",
@@ -357,7 +359,7 @@ def build_body(rid_fig1, rid_fig2):
          affected("edge_ratio", t, True), "Carving-Spuren fahren"],
     ]
     x.append(table(["Defizit", "Erkennung", "Betroffen", "Training"], strat,
-                   [1400, 2250, 950, 2332], sz=16, jcs=["left", "left", "center", "left"]))
+                   [1400, 2450, 900, 2182], sz=16, jcs=["left", "left", "center", "left"]))
     x.append(para(
         "**Limitationen:** Mit einer Person je Stufe und eigener Ausrüstung sind die Schwellen nur "
         "Orientierungswerte. Da nur das rechte Bein instrumentiert war, ließ sich die Links-Rechts-Symmetrie "
